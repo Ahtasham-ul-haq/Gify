@@ -1,9 +1,83 @@
-import React from 'react'
+"use client";
 
-const Trendings = () => {
+import { useEffect, useRef, useState } from "react";
+
+export default function TrendingGifs() {
+  const [gifs, setGifs] = useState<any[]>([]);
+  const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const observerRef = useRef<HTMLDivElement | null>(null);
+
+  const fetchGifs = async () => {
+    if (isLoading || !hasMore) return;
+
+    setIsLoading(true);
+    try {
+      const res = await fetch(
+        `https://api.giphy.com/v1/gifs/trending?api_key=${process.env.NEXT_PUBLIC_GIPHY_API_KEY}&limit=20&offset=${offset}`
+      );
+      const json = await res.json();
+
+      setGifs((prev) => [...prev, ...json.data]);
+
+      const totalCount = json.pagination.total_count;
+      const nextOffset = offset + 20;
+
+      setOffset(nextOffset);
+      setHasMore(nextOffset < totalCount);
+    } catch (err) {
+      console.error("Error fetching GIFs:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 👁️ Observe the loader div to trigger more fetches
+  useEffect(() => {
+    const node = observerRef.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          fetchGifs();
+        }
+      },
+      { threshold: 1 }
+    );
+
+    observer.observe(node);
+    return () => observer.unobserve(node); // ✅ Clean unobserve only
+  }, [offset]); // ✅ avoid ref.current in deps
+
   return (
-    <div>Trendings</div>
-  )
-}
+    <div className="p-4">
+      <h1 className="text-2xl font-bold mb-4">Trending GIFs</h1>
 
-export default Trendings
+      <div className="columns-2 sm:columns-3 md:columns-4 gap-4 space-y-4">
+        {gifs.map((gif) => (
+          <div key={gif.id} className="break-inside-avoid rounded shadow overflow-hidden bg-white">
+            <img
+              src={gif.images.fixed_width.url}
+              alt={gif.title}
+              className="w-full h-auto"
+              loading="lazy"
+            />
+            <div className="p-2 text-sm">
+              <p className="font-semibold truncate">{gif.title || "Untitled"}</p>
+              <p className="text-gray-500">Rating: {gif.rating.toUpperCase()}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* 🔽 Loader Observer div placed after the grid to prevent layout shift */}
+      <div ref={observerRef} className="h-10 mt-10 flex justify-center items-center">
+        {isLoading && <span>Loading more GIFs...</span>}
+        {!hasMore && <span className="text-gray-500">No more GIFs to load.</span>}
+      </div>
+    </div>
+  );
+}
