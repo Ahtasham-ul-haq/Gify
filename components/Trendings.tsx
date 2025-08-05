@@ -20,7 +20,13 @@ export default function TrendingGifs() {
       );
       const json = await res.json();
 
-      setGifs((prev) => [...prev, ...json.data]);
+      setGifs((prev) => {
+        const existingIds = new Set(prev.map((g) => g.id));
+        const filteredNew = json.data.filter(
+          (g: any) => !existingIds.has(g.id)
+        );
+        return [...prev, ...filteredNew];
+      });
 
       const totalCount = json.pagination.total_count;
       const nextOffset = offset + 20;
@@ -34,7 +40,6 @@ export default function TrendingGifs() {
     }
   };
 
-  // 👁️ Observe the loader div to trigger more fetches
   useEffect(() => {
     const node = observerRef.current;
     if (!node) return;
@@ -49,8 +54,8 @@ export default function TrendingGifs() {
     );
 
     observer.observe(node);
-    return () => observer.unobserve(node); // ✅ Clean unobserve only
-  }, [offset]); // ✅ avoid ref.current in deps
+    return () => observer.unobserve(node);
+  }, [offset]);
 
   return (
     <div className="p-4">
@@ -58,7 +63,10 @@ export default function TrendingGifs() {
 
       <div className="columns-2 sm:columns-3 md:columns-4 gap-4 space-y-4">
         {gifs.map((gif) => (
-          <div key={gif.id} className="break-inside-avoid rounded shadow overflow-hidden bg-white">
+          <div
+            key={gif.id}
+            className="break-inside-avoid rounded shadow overflow-hidden bg-white"
+          >
             <img
               src={gif.images.fixed_width.url}
               alt={gif.title}
@@ -66,17 +74,25 @@ export default function TrendingGifs() {
               loading="lazy"
             />
             <div className="p-2 text-sm">
-              <p className="font-semibold truncate">{gif.title || "Untitled"}</p>
-              <p className="text-gray-500">Rating: {gif.rating.toUpperCase()}</p>
+              <p className="font-semibold truncate">
+                {gif.title || "Untitled"}
+              </p>
+              <p className="text-gray-500">
+                Rating: {gif.rating.toUpperCase()}
+              </p>
             </div>
           </div>
         ))}
       </div>
 
-      {/* 🔽 Loader Observer div placed after the grid to prevent layout shift */}
-      <div ref={observerRef} className="h-10 mt-10 flex justify-center items-center">
+      <div
+        ref={observerRef}
+        className="h-10 mt-10 flex justify-center items-center"
+      >
         {isLoading && <span>Loading more GIFs...</span>}
-        {!hasMore && <span className="text-gray-500">No more GIFs to load.</span>}
+        {!hasMore && (
+          <span className="text-gray-500">No more GIFs to load.</span>
+        )}
       </div>
     </div>
   );
